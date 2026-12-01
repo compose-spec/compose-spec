@@ -427,6 +427,100 @@ Composes reports an error in the following cases:
           - "linux/arm64"
   ```
 
+### policy
+
+[![Compose NEXT](https://img.shields.io/badge/compose-NEXT-blue?style=flat-square)](https://github.com/docker/compose/releases)
+
+`policy` declares policies that the image builder evaluates on the inputs of the build, for example the base images
+referenced by the Dockerfile, and that can make the build fail.
+
+Three kinds of policies can apply to a build: the _declared_ policies, set by `policy`; the _discovered_ policies, which
+the image builder loads from the build inputs, for example a policy file stored next to the Dockerfile such as a
+`<dockerfile>.rego` file; and the _built-in_ policies of the image builder itself. Policies accumulate: the build is
+accepted only if every policy that applies passes.
+
+`policy` is a list. Each entry is either a string, which is the path to a policy file and is equivalent to a mapping
+which only defines `filename`, or a mapping:
+
+```yml
+build:
+  context: .
+  policy:
+    - policy/base.rego
+    - filename: policy/extra.rego
+      strict: false # build even if the image builder can't enforce this policy
+```
+
+The format of a policy file, the language it is written in, the way it is evaluated and which inputs of the build
+it applies to (base images, [additional contexts](#additional_contexts), remote sources) are defined by the image
+builder, and are not part of the Compose Specification. For illustration, BuildKit evaluates policies written in
+[Rego](https://www.openpolicyagent.org/docs/latest/policy-language/).
+
+An entry defined as a mapping supports the following keys:
+
+- `filename`: the path to a policy file, relative to the build context.
+- `reset`: when `true`, discards the declared policies of the previous entries and the discovered policies. The
+  built-in policies are not affected: only `disabled` turns them off. The `filename` of the same entry, if set, and
+  the entries that follow remain active. Defaults to `false`.
+- `disabled`: when `true`, disables policy evaluation for the build: the declared, discovered and built-in policies are
+  all discarded. Defaults to `false`.
+- `strict`: when `true`, the build fails if the image builder is not able to enforce the policy, instead of
+  proceeding without it. Defaults to `true`. When `false`, the build proceeds with an image builder which doesn't
+  support policies; a policy that denies the build, or that can't be read or evaluated, still makes it fail.
+- `log_level`: sets the verbosity of the messages reported while the policy is evaluated, for example `error`, `warn`,
+  `info` or `debug`. The supported values are defined by the image builder.
+
+`strict` and `log_level` apply to the policy file of the entry that defines them. An entry must define at least one of
+`filename`, `reset` or `disabled`.
+
+`reset`, `disabled` and `strict` are booleans. When a string is used, for example as the result of an
+[interpolation](12-interpolation.md), it must be interpreted as a boolean: Compose reports an error for any other value
+instead of reading it as `false`.
+
+`filename` is relative to the build context, like [`dockerfile`](#dockerfile), and not to the Compose file declaring
+it, so services coming from an [included](14-include.md) or an [extended](05-services.md#extends) Compose file need no
+path adjustment. A `filename` must resolve inside the build context, otherwise this is an error. An image builder may
+not be able to read policy files for every kind of build context (for example a Git repository URL), in which case the
+build fails whatever `strict` is.
+
+`policy` is merged as a [sequence](13-merge.md#sequence): the entries of the overriding file are appended to the
+previous ones. Duplicates are kept, including when a service [extends](05-services.md#extends) another, as the order
+of the entries is significant: removing a duplicated `reset` entry would change which policies apply. `!reset` and
+`!override` can be used to [remove or replace](13-merge.md#reset-value) the inherited entries.
+
+An entry with `reset` replaces the policies declared by the previous entries, rather than adding to them. In the
+following example, the merged list holds three entries, and the `reset` of the last one discards the two inherited
+ones: only `policy/local.rego` remains declared. An entry `- reset: true` on its own discards the declared policies of
+the previous entries without declaring a new one.
+
+```yml
+# compose.yaml
+build:
+  context: .
+  policy:
+    - policy/base.rego
+    - policy/registries.rego
+```
+
+```yml
+# compose.override.yaml
+build:
+  policy:
+    - reset: true
+      filename: policy/local.rego
+```
+
+Unlike [`cache_from`](#cache_from) or [`additional_contexts`](#additional_contexts), where unsupported values are
+ignored or reported by a warning, `policy` is a security control: ignoring it would let a build go through without the
+check its author asked for. For each entry which defines a `filename`, whose `strict` is `true` and which is not
+discarded by a later `reset` entry, a Compose implementation which supports `build` must not build the image of the
+service unless it can ensure that the policy of that entry is enforced, and must report an error instead of a warning.
+This includes an image builder which doesn't support policies, even if it would silently ignore them.
+
+This error is only raised when the image is built: a command which doesn't build, for example printing the Compose
+model, is not affected. This requirement takes precedence over the handling of unsupported attributes described in
+[Status of this document](01-status.md).
+
 ### privileged
 
 [![Compose v2.15.0](https://img.shields.io/badge/compose-v2.15.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.15.0)
