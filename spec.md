@@ -231,12 +231,21 @@ available resources. Deploy support is an optional aspect of the Compose Specifi
 described in detail in the [Compose Deploy Specification](deploy.md) documentation.
 If not implemented the `deploy` section is ignored and the Compose file is still considered valid.
 
-A service definition supports all attributes defined in the [Container Specification](container_spec.md)
-and the [Workload Specification](workload_spec.md), as well as the following service-specific attributes.
+Services, jobs, and init containers share many attributes. Each attribute is documented once, on one of the following pages.
+
+| Page | Services | Jobs | `pre_start` init containers |
+| ---- | :------: | :--: | :-------------------------: |
+| [Container specification](container_spec.md) | ✓ | ✓ | ✓ |
+| [Workload specification](workload_spec.md) | ✓ | ✓ | |
+| Services | ✓ | | |
+| [Jobs](jobs.md) | | ✓ | |
+
+- The container specification defines the runtime configuration of a single container and covers attributes such as `image`, `command`, and `environment`.
+- The workload specification covers how Compose builds, exposes, and health-checks container workloads, and whether it is included in a given run. It uses attributes such as `build`, `ports`, `healthcheck`, and `profiles`.
+
+Some attributes are shared but behave differently for services and jobs: [`depends_on`](workload_spec.md#depends_on) and [`extends`](workload_spec.md#extends). The workload specification describes each difference.
 
 ## attach
-
-[![Compose v2.20.0](https://img.shields.io/badge/compose-v2.20.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.20.0)
 
 When `attach` is defined and set to `false` Compose does not collect service logs,
 until you explicitly request it to.
@@ -262,202 +271,7 @@ Compose does not scale a service beyond one container if the Compose file specif
 
 ## develop
 
-[![Compose v2.22.0](https://img.shields.io/badge/compose-v2.22.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.22.0)
-
-
 `develop` specifies the development configuration for maintaining a container in sync with source, as defined in the [Development Section](develop.md).
-
-## extends
-
-`extends` lets you share common configurations among different files, or even different projects entirely. With `extends` you can define a common set of service options in one place and refer to it from anywhere. You can refer to another Compose file and select a service you want to also use in your own application, with the ability to override some attributes for your own needs.
-
-You can use `extends` on any service together with other configuration keys. The `extends` value must be a mapping
-defined with a required `service` and an optional `file` key.
-
-```yaml
-extends:
-  file: common.yml
-  service: webapp
-```
-
-- `service`: Defines the name of the service being referenced as a base, for example `web` or `database`.
-- `file`: The location of a Compose configuration file defining that service.
-
-### Restrictions
-
-When a service is referenced using `extends`, it can declare dependencies on other resources. These dependencies 
-may be explicitly defined through attributes like `volumes`, `networks`, `configs`, `secrets`, `links`, `volumes_from`,
-or `depends_on`. Alternatively, dependencies can reference another service using the `service:{name}` syntax in 
-namespace declarations such as `ipc`, `pid`, or `network_mode`.
-
-Compose does not automatically import these referenced resources into the extended model. It is the responsibility 
-of the Compose file author to ensure all required resources are explicitly declared in the model that relies on `extends`.
-
-Circular references with `extends` are not supported, Compose returns an error when one is detected.
-
-### Finding referenced service
-
-`file` value can be:
-
-- Not present.
-  This indicates that another service within the same Compose file is being referenced.
-- File path, which can be either:
-  - Relative path. This path is considered as relative to the location of the main Compose
-    file.
-  - Absolute path.
-
-A service denoted by `service` must be present in the identified referenced Compose file.
-Compose returns an error if:
-
-- The service denoted by `service` is not found.
-- The Compose file denoted by `file` is not found.
-
-### Merging service definitions
-
-Two service definitions, the main one in the current Compose file and the referenced one
-specified by `extends`, are merged in the following way:
-
-- Mappings: Keys in mappings of the main service definition override keys in mappings
-  of the referenced service definition. Keys that aren't overridden are included as is.
-- Sequences: Items are combined together into a new sequence. The order of elements is
-  preserved with the referenced items coming first and main items after.
-- Scalars: Keys in the main service definition take precedence over keys in the
-  referenced one.
-
-#### Mappings
-
-The following keys should be treated as mappings: `annotations`, `build.args`, `build.labels`,
-`build.extra_hosts`, `deploy.labels`, `deploy.update_config`, `deploy.rollback_config`,
-`deploy.restart_policy`, `deploy.resources.limits`, `environment`, `healthcheck`,
-`labels`, `logging.options`, `sysctls`, `storage_opt`, `extra_hosts`, `ulimits`.
-
-One exception that applies to `healthcheck` is that the main mapping cannot specify
-`disable: true` unless the  referenced mapping also specifies `disable: true`. Compose returns an error in this case.
-
-For example, the input below:
-
-```yaml
-services:
-  common:
-    image: busybox
-    environment:
-      TZ: utc
-      PORT: 80
-  cli:
-    extends:
-      service: common
-    environment:
-      PORT: 8080
-```
-
-Produces the following configuration for the `cli` service. The same output is
-produced if array syntax is used.
-
-```yaml
-environment:
-  PORT: 8080
-  TZ: utc
-image: busybox
-```
-
-Items under `blkio_config.device_read_bps`, `blkio_config.device_read_iops`,
-`blkio_config.device_write_bps`, `blkio_config.device_write_iops`, `devices` and
-`volumes` are also treated as mappings where key is the target path inside the
-container.
-
-For example, the input below:
-
-```yaml
-services:
-  common:
-    image: busybox
-    volumes:
-      - common-volume:/var/lib/backup/data:rw
-  cli:
-    extends:
-      service: common
-    volumes:
-      - cli-volume:/var/lib/backup/data:ro
-```
-
-Produces the following configuration for the `cli` service. Note that the mounted path
-now points to the new volume name and `ro` flag was applied.
-
-```yaml
-image: busybox
-volumes:
-- cli-volume:/var/lib/backup/data:ro
-```
-
-If the referenced service definition contains `extends` mapping, the items under it
-are simply copied into the new merged definition. The merging process is then kicked
-off again until no `extends` keys are remaining.
-
-For example, the input below:
-
-```yaml
-services:
-  base:
-    image: busybox
-    user: root
-  common:
-    image: busybox
-    extends:
-      service: base
-  cli:
-    extends:
-      service: common
-```
-
-Produces the following configuration for the `cli` service. Here, `cli` services
-gets `user` key from `common` service, which in turn gets this key from `base`
-service.
-
-```yaml
-image: busybox
-user: root
-```
-
-#### Sequences
-
-The following keys should be treated as sequences: `cap_add`, `cap_drop`, `configs`,
-`deploy.placement.constraints`, `deploy.placement.preferences`,
-`deploy.reservations.generic_resources`, `device_cgroup_rules`, `expose`,
-`external_links`, `ports`, `secrets`, `security_opt`.
-Any duplicates resulting from the merge are removed so that the sequence only
-contains unique elements.
-
-For example, the input below:
-
-```yaml
-services:
-  common:
-    image: busybox
-    security_opt:
-      - label:role:ROLE
-  cli:
-    extends:
-      service: common
-    security_opt:
-      - label:user:USER
-```
-
-Produces the following configuration for the `cli` service.
-
-```yaml
-image: busybox
-security_opt:
-- label:role:ROLE
-- label:user:USER
-```
-
-In case list syntax is used, the following keys should also be treated as sequences:
-`dns`, `dns_search`, `env_file`, `tmpfs`. Unlike sequence fields mentioned above,
-duplicates resulting from the merge are not removed.
-
-#### Scalars
-
-Any other allowed keys in the service definition should be treated as scalars.
 
 ## external_links
 
@@ -501,8 +315,6 @@ Links also express implicit dependency between services in the same way as
 [depends_on](#depends_on), so they determine the order of service startup.
 
 ## post_start
-
-[![Compose v2.30.0](https://img.shields.io/badge/compose-v2.30.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.30.0)
 
 `post_start` defines a sequence of lifecycle hooks to run after a container has started. The exact timing of when the command is run is not guaranteed.
 
@@ -588,35 +400,11 @@ volumes:
 
 ## pre_stop
 
-[![Compose v2.30.0](https://img.shields.io/badge/compose-v2.30.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.30.0)
-
 `pre_stop` defines a sequence of lifecycle hooks to run before service termination.
 
 Configuration is equivalent to [`post_start`](#post_start).
 
-## profiles
-
-`profiles` defines a list of named profiles for the service to be enabled under. If unassigned, the service is always started but if assigned, it is only started if the profile is activated.
-
-If present, `profiles` follow the regex format of `[a-zA-Z0-9][a-zA-Z0-9_.-]+`.
-
-```yaml
-services:
-  frontend:
-    image: frontend
-    profiles: ["frontend"]
-
-  phpmyadmin:
-    image: phpmyadmin
-    depends_on:
-      - db
-    profiles:
-      - debug
-```
-
 ## provider
-
-[![Compose v2.36.0](https://img.shields.io/badge/compose-v2.36.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.36.0)
 
 `provider` can be used to define a service that Compose won't manage directly. Compose will delegate the service lifecycle to a dedicated or third-party component.
 
@@ -678,6 +466,8 @@ events.
 When both are set, `scale` must be consistent with the `replicas` attribute in the [Deploy Specification](deploy.md#replicas).
 # Jobs top-level element
 
+[![Compose v5.8.0](https://img.shields.io/badge/compose-v5.8.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v5.8.0)
+
 A job is a container that runs to completion. Unlike [services](05-services.md) which are long-running
 processes that can be scaled and deployed, jobs execute a task and then exit. Jobs are useful for
 database migrations, batch processing, scheduled maintenance tasks, or any one-shot operation.
@@ -689,72 +479,24 @@ job container.
 A job can always be triggered manually using a `run` command, regardless of whether it also has
 automated triggers configured.
 
-A job definition supports all attributes defined in the [Container Specification](container_spec.md)
-and the [Workload Specification](workload_spec.md), as well as the following job-specific attributes.
-
-A job can depend on services or on other jobs using `depends_on`, but a service cannot
-depend on a job: the "run this job before my service starts" pattern is not what jobs
-are for.
-
 Jobs and services share the same namespace: a name MUST NOT be used by both a service and
 a job in the resulting model, so that a name always designates a single element, for example
 as the target of a `depends_on` entry or of a `run` command. Compose implementations MUST
 return an error when a service and a job are declared with the same name.
 
-## profiles
+Services, jobs, and init containers share many attributes. Each attribute is documented once, on one of the following pages.
 
-`profiles` defines a list of named profiles for the job to be active under, with the same
-semantics as for [services](15-profiles.md). If unassigned, the job is always active: its
-automated triggers are armed and it can be triggered manually. If assigned, the job is
-ignored — triggers are not armed — unless one of its profiles is activated, or the job is
-explicitly targeted by a `run` command. In that case its profile is added to the set of
-active profiles.
+| Page | Services | Jobs | `pre_start` init containers |
+| ---- | :------: | :--: | :-------------------------: |
+| [Container specification](container_spec.md) | ✓ | ✓ | ✓ |
+| [Workload specification](workload_spec.md) | ✓ | ✓ | |
+| [Services](05-services.md) | ✓ | | |
+| Jobs | | ✓ | |
 
-```yaml
-jobs:
-  seed-fixtures:
-    image: myapp:latest
-    command: python manage.py seed
-    profiles:
-      - debug
-    triggers:
-      manual: true
-```
+- The container specification defines the runtime configuration of a single container and covers attributes such as `image`, `command`, and `environment`.
+- The workload specification covers how Compose builds, exposes, and health-checks container workloads, and whether it is included in a given run. It uses attributes such as `build`, `ports`, `healthcheck`, and `profiles`.
 
-## extends
-
-[![Compose NEXT](https://img.shields.io/badge/compose-NEXT-blue?style=flat-square)](https://github.com/docker/compose/releases)
-
-`extends` lets a job share a common configuration with another job, with the same syntax and
-the same merge rules as the [`extends` attribute of services](05-services.md#extends): the value is a
-mapping with a required `service` key and an optional `file` key, and the attributes declared by the
-extending job override or complete the ones of the base.
-
-Services and jobs are extended separately: a job can only extend another job, and a service can only
-extend another service. Within the `extends` mapping, `service` therefore holds the name of the
-**job** being referenced, and `file` identifies a Compose file declaring this job in its `jobs`
-top-level element. When `file` is not present, the referenced job is declared in the same Compose file.
-
-```yaml
-jobs:
-  base-task:
-    image: myapp:latest
-    environment:
-      LOG_LEVEL: info
-    triggers:
-      manual: true
-
-  nightly-report:
-    extends:
-      service: base-task
-    command: ./generate-report.sh
-    triggers:
-      schedule:
-        - "0 3 * * *"
-```
-
-The restrictions, the lookup of the referenced element and the handling of circular references described
-for [services](05-services.md#extends) apply to jobs as well.
+Some attributes are shared but behave differently for services and jobs: [`depends_on`](workload_spec.md#depends_on) and [`extends`](workload_spec.md#extends). The workload specification describes each difference.
 
 ## triggers
 
@@ -869,17 +611,21 @@ jobs:
 ```
 # Container specification
 
-A container specification defines the runtime configuration of a single container. It is the
-common set of attributes shared by anything that runs a container: [services](05-services.md),
-[jobs](jobs.md), and run-to-completion init containers ([`pre_start` hooks](05-services.md#pre_start)).
+Services, jobs, and init containers share many attributes. Each attribute is documented once, on one of the following pages.
 
-Attributes that only make sense for an orchestrated workload (build, ports, health checks,
-dependencies, ...) are not part of the container specification: they are defined by the
-[Workload specification](workload_spec.md) shared by services and jobs.
+| Page | Services | Jobs | `pre_start` init containers |
+| ---- | :------: | :--: | :-------------------------: |
+| Container specification | ✓ | ✓ | ✓ |
+| [Workload specification](workload_spec.md) | ✓ | ✓ | |
+| [Services](05-services.md) | ✓ | | |
+| [Jobs](jobs.md) | | ✓ | |
+
+- The container specification defines the runtime configuration of a single container and covers attributes such as `image`, `command`, and `environment`.
+- The workload specification covers how Compose builds, exposes, and health-checks container workloads, and whether it is included in a given run. It uses attributes such as `build`, `ports`, `healthcheck`, and `profiles`.
+
+Some attributes are shared but behave differently for services and jobs: [`depends_on`](workload_spec.md#depends_on) and [`extends`](workload_spec.md#extends). The workload specification describes each difference.
 
 ## annotations
-
-[![Compose v2.18.0](https://img.shields.io/badge/compose-v2.18.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.18.0)
 
 `annotations` defines annotations for the container. `annotations` can use either an array or a map.
 
@@ -1024,8 +770,6 @@ cap_drop:
 ```
 
 ## cgroup
-
-[![Compose v2.15.0](https://img.shields.io/badge/compose-v2.15.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.15.0)
 
 `cgroup` specifies the cgroup namespace to join. When unset, it is the container runtime's decision to
 select which cgroup namespace to use, if supported.
@@ -1330,8 +1074,6 @@ attributes
 
 ### required
 
-[![Compose v2.24.0](https://img.shields.io/badge/compose-v2.24.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.24.0)
-
 `required` attribute defaults to `true`. When `required` is set to `false` and the `.env` file is missing,
 Compose silently ignores the entry.
 
@@ -1344,8 +1086,6 @@ env_file:
 ```
 
 ### format
-
-[![Compose v2.30.0](https://img.shields.io/badge/compose-v2.30.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.30.0)
 
 `format` attribute lets you to use an alternative file formats for `env_file`. When not set, `env_file` is parsed according to 
 Compose rules as described in next section.
@@ -1447,8 +1187,7 @@ extra_hosts:
   - "myhostv6=[::1]"
 ```
 
-The separator `=` is preferred [![Compose v2.24.1](https://img.shields.io/badge/compose-v2.24.1-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.24.1)
- but `:` can also be used. For example:
+The separator `=` is preferred but `:` can also be used. For example:
 
 ```yml
 extra_hosts:
@@ -1476,8 +1215,6 @@ configuration, which means for Linux `/etc/hosts` get extra lines:
 ```
 
 ## gpus
-
-[![Compose v2.30.0](https://img.shields.io/badge/compose-v2.30.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.30.0)
 
 `gpus` specifies GPU devices to be allocated for container usage. This is equivalent to a [device request](deploy.md#devices) with
 an implicit `gpu` capability.
@@ -1607,8 +1344,6 @@ results in a runtime error.
 
 ## label_file
 
-[![Compose v2.32.0](https://img.shields.io/badge/compose-v2.32.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.32.0)
-
 The `label_file` attribute lets you load labels for a service from an external file or a list of files. This provides a convenient way to manage multiple labels without cluttering the Compose file.
 
 The file uses a key-value format, similar to `env_file`. You can specify multiple files as a list. When using multiple files, they are processed in the order they appear in the list. If the same label is defined in multiple files, the value from the last file in the list overrides earlier ones.
@@ -1641,8 +1376,6 @@ The `driver` name specifies a logging driver for the service's containers. The d
 are platform specific. Driver specific options can be set with `options` as key-value pairs.
 
 ## mac_address
-
-[![Compose v2.23.2](https://img.shields.io/badge/compose-v2.23.2-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.23.2)
 
 `mac_address` sets a MAC address for the service container.
 
@@ -1687,8 +1420,6 @@ There is a performance penalty for applications that swap memory to disk often.
 - If `memswap_limit` is explicitly set to -1, the container is allowed to use unlimited swap, up to the amount available on the host system.
 
 ## models
-
-![Compose v2.38.0](https://img.shields.io/badge/compose-v2.38.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.38.0)
 
 `models` defines the AI models that the service containers use at runtime, referencing entries under the
 [top-level `models` key](models.md)
@@ -1829,7 +1560,7 @@ networks:
 
 ### use_service_name_alias
 
-[![Compose NEXT](https://img.shields.io/badge/compose-NEXT-blue?style=flat-square)](https://github.com/docker/compose/releases)
+[![Compose v5.7.0](https://img.shields.io/badge/compose-v5.7.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v5.7.0)
 
 `use_service_name_alias` controls whether the service name is registered as an alias of the service's containers
 on the network. It defaults to `true`. It requires the long syntax of `networks`.
@@ -1868,8 +1599,6 @@ services:
 > to it can still reach the service by IP address or by any of its aliases.
 
 ### interface_name
-
-![Compose v2.36.0](https://img.shields.io/badge/compose-v2.36.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.36.0)
 
 `interface_name` can be used to declare the network interface name used to connect to a target network. This
 allows you to enforce a deterministic assignment of network interface names for configured networks.
@@ -1940,13 +1669,9 @@ networks:
 
 ### mac_address
 
-[![Compose v2.24.0](https://img.shields.io/badge/compose-v2.24.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.24.0)
-
 `mac_address` sets the MAC address used by the service container when connecting to this particular network.
 
 ### driver_opts
-
-[![Compose v2.27.1](https://img.shields.io/badge/compose-v2.27.1-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.27.1)
 
 `driver_opts` specifies a list of options as key-value pairs to pass to the driver. These options are
 driver-dependent. Consult the driver's documentation for more information.
@@ -1962,8 +1687,6 @@ services:
 ```
 
 ### gw_priority
-
-[![Compose v2.33.0](https://img.shields.io/badge/compose-v2.33.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.33.0)
 
 The network with the highest `gw_priority` is selected as the default gateway for the service container.
 If unspecified, the default value is 0.
@@ -2085,7 +1808,6 @@ services:
     image: nginx
     pull_policy: every_12h
 ```
-
 
 ## read_only
 
@@ -2290,8 +2012,6 @@ ulimits:
 
 ## use_api_socket
 
-[![Compose v2.37.1](https://img.shields.io/badge/compose-v2.37.1-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.37.1)
-
 When `use_api_socket` is set, the container is able to interact with the underlying container engine through the API socket.
 User's credentials are mounted inside container, so container acts as a pure delegate for user's command regarding container engine.
 Typically, commands ran by container can `pull` and `push` on user's registry.
@@ -2310,9 +2030,6 @@ userns_mode: "host"
 ```
 
 ## uts
-
-[![Compose v2.15.1](https://img.shields.io/badge/compose-v2.15.1-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.15.1)
-
 
 `uts` configures the UTS namespace mode set for the service container. When unspecified
 it is the runtime's decision to assign a UTS namespace, if supported. Available values are:
@@ -2403,9 +2120,9 @@ expressed in the short form.
   - `subpath`: Path inside a volume to mount instead of the volume root.
 - `tmpfs`: Configures additional tmpfs options:
   - `size`: The size for the tmpfs mount in bytes (either numeric or as bytes unit).
-  - `mode`: The file mode for the tmpfs mount as Unix permission bits as an octal number. [![Compose v2.14.0](https://img.shields.io/badge/compose-v2.14.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.14.0)
-- `image`: Configures additional image options:  
-  - `subpath`: Path inside the source image to mount instead of the image root. [![Compose v2.35.0](https://img.shields.io/badge/compose-v2.35.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.35.0)
+  - `mode`: The file mode for the tmpfs mount as Unix permission bits as an octal number.
+- `image`: Configures additional image options:
+  - `subpath`: Path inside the source image to mount instead of the image root.
 - `consistency`: The consistency requirements of the mount. Available values are platform specific.
 
 ## volumes_from
@@ -2428,13 +2145,19 @@ volumes_from:
 `working_dir` overrides the container's working directory which is specified by the image, for example Dockerfile's `WORKDIR`.
 # Workload specification
 
-A workload specification defines the attributes of an orchestrated workload — a
-[service](05-services.md) or a [job](jobs.md) — beyond the configuration of its containers,
-which is defined by the [Container specification](container_spec.md): how its image is built,
-how it is wired to other workloads, and how the platform assesses and exposes it.
+Services, jobs, and init containers share many attributes. Each attribute is documented once, on one of the following pages.
 
-These attributes apply to services and jobs, but not to other container-based elements such as
-[`pre_start` init containers](05-services.md#pre_start).
+| Page | Services | Jobs | `pre_start` init containers |
+| ---- | :------: | :--: | :-------------------------: |
+| [Container specification](container_spec.md) | ✓ | ✓ | ✓ |
+| Workload specification | ✓ | ✓ | |
+| [Services](05-services.md) | ✓ | | |
+| [Jobs](jobs.md) | | ✓ | |
+
+- The container specification defines the runtime configuration of a single container and covers attributes such as `image`, `command`, and `environment`.
+- The workload specification covers how Compose builds, exposes, and health-checks container workloads, and whether it is included in a given run. It uses attributes such as `build`, `ports`, `healthcheck`, and `profiles`.
+
+Some attributes are shared but behave differently for services and jobs such as [`depends_on`](#depends_on) and [`extends`](#extends). This page covers each difference.
 
 ## build
 
@@ -2442,11 +2165,12 @@ These attributes apply to services and jobs, but not to other container-based el
 
 ## depends_on
 
-`depends_on` expresses startup and shutdown dependencies between services.
+`depends_on` expresses startup and shutdown dependencies between services and jobs.
 
-Declared on a [service](05-services.md), `depends_on` can only reference other services:
-a service cannot depend on a [job](jobs.md). Declared on a job, `depends_on` can reference
-both services and other jobs.
+`depends_on` behaves differently for services and jobs:
+
+- A service can only depend on other services. It can't depend on a [job](jobs.md).
+- A job can depend on services and on other jobs.
 
 ### Short syntax
 
@@ -2486,10 +2210,7 @@ expressed in the short form.
 
 - `restart`: When set to `true` Compose restarts this service after it updates the dependency service.
   This applies to an explicit restart controlled by a Compose operation, and excludes automated restart by the container runtime
-  after the container dies. [![Compose v2.17.0](https://img.shields.io/badge/compose-v2.17.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.17.0)
-
-
-
+  after the container dies.
 - `condition`: Sets the condition under which dependency is considered satisfied
   - `service_started`: An equivalent of the short syntax described above
   - `service_healthy`: Specifies that a dependency is expected to be "healthy"
@@ -2498,8 +2219,7 @@ expressed in the short form.
   - `service_completed_successfully`: Specifies that a dependency is expected to run
     to successful completion before starting a dependent service.
 - `required`: When set to `false` Compose only warns you when the dependency service isn't started or available. If it's not defined
-    the default value of `required` is `true`. [![Compose v2.20.0](https://img.shields.io/badge/compose-v2.20.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.20.0)
-
+    the default value of `required` is `true`.
 
 Service dependencies cause the following behaviors:
 
@@ -2554,6 +2274,218 @@ expose:
 >
 > If the Dockerfile for the image already exposes ports, it is visible to other containers on the network even if `expose` is not set in your Compose file. 
 
+## extends
+
+`extends` lets you share a common configuration among different files or projects. Define a set of options once, then reference it from a service or job and override the attributes you need.
+
+A service can only extend another service, and a job can only extend another job. The `extends` value is a mapping with a required `service` key and an optional `file` key:
+- `service`: The name of the service or job to use as a base, for example `web` or `database`.
+- `file`: The location of a Compose configuration file defining that service or job. For a job, the referenced job must be declared under the jobs top-level element of that file.
+
+```yaml
+extends:
+  file: common.yml
+  service: webapp
+```
+
+When `file` isn't set, the referenced job or service is declared in the same Compose file.
+
+```yaml
+jobs:
+  base-task:
+    image: myapp:latest
+    environment:
+      LOG_LEVEL: info
+    triggers:
+      manual: true
+
+  nightly-report:
+    extends:
+      service: base-task
+    command: ./generate-report.sh
+    triggers:
+      schedule:
+        - "0 3 * * *"
+```
+
+The following rules apply to both jobs and services. 
+
+### Restrictions
+
+When a service is referenced using `extends`, it can declare dependencies on other resources. These dependencies 
+may be explicitly defined through attributes like `volumes`, `networks`, `configs`, `secrets`, `links`, `volumes_from`,
+or `depends_on`. Alternatively, dependencies can reference another service using the `service:{name}` syntax in 
+namespace declarations such as `ipc`, `pid`, or `network_mode`.
+
+Compose does not automatically import these referenced resources into the extended model. It is the responsibility 
+of the Compose file author to ensure all required resources are explicitly declared in the model that relies on `extends`.
+
+Circular references with `extends` are not supported, Compose returns an error when one is detected.
+
+### Finding referenced service
+
+`file` value can be:
+
+- Not present.
+  This indicates that another service within the same Compose file is being referenced.
+- File path, which can be either:
+  - Relative path. This path is considered as relative to the location of the main Compose
+    file.
+  - Absolute path.
+
+A service denoted by `service` must be present in the identified referenced Compose file.
+Compose returns an error if:
+
+- The service denoted by `service` is not found.
+- The Compose file denoted by `file` is not found.
+
+### Merging service definitions
+
+Two service definitions, the main one in the current Compose file and the referenced one
+specified by `extends`, are merged in the following way:
+
+- Mappings: Keys in mappings of the main service definition override keys in mappings
+  of the referenced service definition. Keys that aren't overridden are included as is.
+- Sequences: Items are combined together into a new sequence. The order of elements is
+  preserved with the referenced items coming first and main items after.
+- Scalars: Keys in the main service definition take precedence over keys in the
+  referenced one.
+
+#### Mappings
+
+The following keys should be treated as mappings: `annotations`, `build.args`, `build.labels`,
+`build.extra_hosts`, `deploy.labels`, `deploy.update_config`, `deploy.rollback_config`,
+`deploy.restart_policy`, `deploy.resources.limits`, `environment`, `healthcheck`,
+`labels`, `logging.options`, `sysctls`, `storage_opt`, `extra_hosts`, `ulimits`.
+
+One exception that applies to `healthcheck` is that the main mapping cannot specify
+`disable: true` unless the  referenced mapping also specifies `disable: true`. Compose returns an error in this case.
+
+For example, the input below:
+
+```yaml
+services:
+  common:
+    image: busybox
+    environment:
+      TZ: utc
+      PORT: 80
+  cli:
+    extends:
+      service: common
+    environment:
+      PORT: 8080
+```
+
+Produces the following configuration for the `cli` service. The same output is
+produced if array syntax is used.
+
+```yaml
+environment:
+  PORT: 8080
+  TZ: utc
+image: busybox
+```
+
+Items under `blkio_config.device_read_bps`, `blkio_config.device_read_iops`,
+`blkio_config.device_write_bps`, `blkio_config.device_write_iops`, `devices` and
+`volumes` are also treated as mappings where key is the target path inside the
+container.
+
+For example, the input below:
+
+```yaml
+services:
+  common:
+    image: busybox
+    volumes:
+      - common-volume:/var/lib/backup/data:rw
+  cli:
+    extends:
+      service: common
+    volumes:
+      - cli-volume:/var/lib/backup/data:ro
+```
+
+Produces the following configuration for the `cli` service. Note that the mounted path
+now points to the new volume name and `ro` flag was applied.
+
+```yaml
+image: busybox
+volumes:
+- cli-volume:/var/lib/backup/data:ro
+```
+
+If the referenced service definition contains `extends` mapping, the items under it
+are simply copied into the new merged definition. The merging process is then kicked
+off again until no `extends` keys are remaining.
+
+For example, the input below:
+
+```yaml
+services:
+  base:
+    image: busybox
+    user: root
+  common:
+    image: busybox
+    extends:
+      service: base
+  cli:
+    extends:
+      service: common
+```
+
+Produces the following configuration for the `cli` service. Here, `cli` services
+gets `user` key from `common` service, which in turn gets this key from `base`
+service.
+
+```yaml
+image: busybox
+user: root
+```
+
+#### Sequences
+
+The following keys should be treated as sequences: `cap_add`, `cap_drop`, `configs`,
+`deploy.placement.constraints`, `deploy.placement.preferences`,
+`deploy.reservations.generic_resources`, `device_cgroup_rules`, `expose`,
+`external_links`, `ports`, `profiles`, `secrets`, `security_opt`.
+Any duplicates resulting from the merge are removed so that the sequence only
+contains unique elements.
+
+For example, the input below:
+
+```yaml
+services:
+  common:
+    image: busybox
+    security_opt:
+      - label:role:ROLE
+  cli:
+    extends:
+      service: common
+    security_opt:
+      - label:user:USER
+```
+
+Produces the following configuration for the `cli` service.
+
+```yaml
+image: busybox
+security_opt:
+- label:role:ROLE
+- label:user:USER
+```
+
+In case list syntax is used, the following keys should also be treated as sequences:
+`dns`, `dns_search`, `env_file`, `tmpfs`. Unlike sequence fields mentioned above,
+duplicates resulting from the merge are not removed.
+
+#### Scalars
+
+Any other allowed keys in the service definition should be treated as scalars.
+
 ## healthcheck
 
 `healthcheck` declares a check that's run to determine whether or not the service containers are "healthy". It works in the same way, and has the same default values, as the
@@ -2570,7 +2502,7 @@ healthcheck:
   start_interval: 5s
 ```
 
-`interval`, `timeout`, `start_period`, and `start_interval` [![Compose v2.20.2](https://img.shields.io/badge/compose-v2.20.2-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.20.2) are [specified as durations](11-extension.md#specifying-durations).
+`interval`, `timeout`, `start_period`, and `start_interval` are [specified as durations](11-extension.md#specifying-durations).
 
 `test` defines the command Compose runs to check container health. It can be
 either a string or a list. If it's a list, the first item must be either `NONE`, `CMD` or `CMD-SHELL`.
@@ -2661,7 +2593,6 @@ expressed in the short form.
 - `host_ip`: The host IP mapping. If it is not set, it binds to all network interfaces (`0.0.0.0`).
 - `protocol`: The port protocol (`tcp` or `udp`). Defaults to `tcp`.
 - `app_protocol`: The application procotol (TCP/IP level 4 / OSI level 7) this port is used for. This is optional and can be used as a hint for Compose to offer richer behavior for protocols that it understands.
-[![Compose v2.26.0](https://img.shields.io/badge/compose-v2.26.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.26.0)
 - `mode`: `host`: For publishing a host port on each node, or `ingress` for a port to be load balanced. Defaults to `ingress`.
 - `name`: A human-readable name for the port, used to document its usage within the service
 
@@ -2684,6 +2615,28 @@ ports:
     mode: host
 ```
 
+## `profiles`
+
+`profiles` defines a list of named profiles for the service or job to be enabled under. A service or job with `profiles` is enabled only when at least one of its profiles is active, unless explicitly targeted by a command.
+
+If present, `profiles` follow the regex format of `[a-zA-Z0-9][a-zA-Z0-9_.-]+`.
+
+```yaml
+services:
+  frontend:
+    image: frontend
+    profiles: ["frontend"]
+
+  phpmyadmin:
+    image: phpmyadmin
+    depends_on:
+      - db
+    profiles:
+      - debug
+```
+
+See [Profiles](15-profiles.md).
+
 ## stdin_open
 
 `stdin_open` configures a service containers to run with an allocated stdin.
@@ -2691,7 +2644,6 @@ ports:
 ## tty
 
 `tty` configures service container to run with a TTY.
-
 # Networks top-level element
 
 Networks are the layer that allow services to communicate with each other.
@@ -2825,8 +2777,6 @@ networks:
 ```
 
 ### enable_ipv4
-
-[![Compose v2.33.1](https://img.shields.io/badge/compose-v2.33.1-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.33.1)
 
 `enable_ipv4` can be used to disable IPv4 address assignment.
 
@@ -3114,7 +3064,6 @@ The top-level `configs` declaration defines or references configuration data tha
 - `file`: The config is created with the contents of the file at the specified path.
 - `environment`: The config content is created with the value of an environment variable.
 - `content`: The content is created with the inlined value.
-[![Compose v2.23.1](https://img.shields.io/badge/compose-v2.23.1-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.23.1)
 - `external`: If set to true, `external` specifies that this config has already been created. Compose does not
   attempt to create it, and if it does not exist, an error occurs.
 - `name`: The name of the config object in the container engine to look up. This field can be used to
@@ -3183,7 +3132,7 @@ The top-level `secrets` declaration defines or references sensitive data that is
 application. The source of the secret is either `file` or `environment`.
 
 - `file`: The secret is created with the contents of the file at the specified path.
-- `environment`: The secret is created with the value of an environment variable. [![Compose v2.6.0](https://img.shields.io/badge/compose-v2.6.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.6.0)
+- `environment`: The secret is created with the value of an environment variable.
 - `external`: If set to true, `external` specifies that this secret has already been created. Compose does
   not attempt to create it, and if it does not exist, an error occurs.
 - `name`: The name of the secret object in Docker. This field can be used to
@@ -3710,8 +3659,6 @@ services:
 
 ### Replace value
 
-[![Compose v2.24.4](https://img.shields.io/badge/compose-v2.24.4-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.24.4)
-
 While `!reset` can be used to remove a declaration from a Compose file using an override file, `!override` allows
 you to fully replace an attribute, bypassing the standard merge rules. A typical example is to fully replace a 
 resource definition, to rely on a distinct model but using the same name.
@@ -3747,8 +3694,6 @@ services:
 
 If `!override` had not been used, both `8080:80` and `8443:443` would be exposed as per the [merging rules outlined above](#sequence). 
 # Include
-
-[![Compose v2.20.0](https://img.shields.io/badge/compose-v2.20.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.20.0)
 
 A Compose application can declare dependency on another Compose application. This is useful if:
 - You want to reuse other Compose files.
@@ -3872,9 +3817,8 @@ explicitly targeted by a command. In that case its profile is added to the set o
 >
 > All other top-level elements are not affected by `profiles` and are always active.
 
-References to other services (by `links`, `extends` or shared resource syntax `service:xxx`) do not
-automatically enable a component that would otherwise have been ignored by active profiles. Instead
-Compose returns an error.
+References to other services (by `links`, `depends_on` or shared resource syntax `service:xxx`) don't activate the profile of the service they point to, and Compose returns an error if that profile is inactive.
+The exception is a `depends_on` entry with `required: false`which is ignored, the referenced service stays disabled and the dependent service starts without it. When a service or job uses `extends`, its `profiles` are merged with those of the referenced one.
 
 ## Illustrative example
 

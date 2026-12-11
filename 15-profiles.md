@@ -13,9 +13,8 @@ explicitly targeted by a command. In that case its profile is added to the set o
 >
 > All other top-level elements are not affected by `profiles` and are always active.
 
-References to other services (by `links`, `extends` or shared resource syntax `service:xxx`) do not
-automatically enable a component that would otherwise have been ignored by active profiles. Instead
-Compose returns an error.
+References to other services (by `links`, `depends_on` or shared resource syntax `service:xxx`) don't activate the profile of the service they point to, and Compose returns an error if that profile is inactive.
+The exception is a `depends_on` entry with `required: false`which is ignored, the referenced service stays disabled and the dependent service starts without it. When a service or job uses `extends`, its `profiles` are merged with those of the referenced one.
 
 ## Illustrative example
 

@@ -1,5 +1,7 @@
 # Jobs top-level element
 
+[![Compose v5.8.0](https://img.shields.io/badge/compose-v5.8.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v5.8.0)
+
 A job is a container that runs to completion. Unlike [services](05-services.md) which are long-running
 processes that can be scaled and deployed, jobs execute a task and then exit. Jobs are useful for
 database migrations, batch processing, scheduled maintenance tasks, or any one-shot operation.
@@ -11,72 +13,24 @@ job container.
 A job can always be triggered manually using a `run` command, regardless of whether it also has
 automated triggers configured.
 
-A job definition supports all attributes defined in the [Container Specification](container_spec.md)
-and the [Workload Specification](workload_spec.md), as well as the following job-specific attributes.
-
-A job can depend on services or on other jobs using `depends_on`, but a service cannot
-depend on a job: the "run this job before my service starts" pattern is not what jobs
-are for.
-
 Jobs and services share the same namespace: a name MUST NOT be used by both a service and
 a job in the resulting model, so that a name always designates a single element, for example
 as the target of a `depends_on` entry or of a `run` command. Compose implementations MUST
 return an error when a service and a job are declared with the same name.
 
-## profiles
+Services, jobs, and init containers share many attributes. Each attribute is documented once, on one of the following pages.
 
-`profiles` defines a list of named profiles for the job to be active under, with the same
-semantics as for [services](15-profiles.md). If unassigned, the job is always active: its
-automated triggers are armed and it can be triggered manually. If assigned, the job is
-ignored — triggers are not armed — unless one of its profiles is activated, or the job is
-explicitly targeted by a `run` command. In that case its profile is added to the set of
-active profiles.
+| Page | Services | Jobs | `pre_start` init containers |
+| ---- | :------: | :--: | :-------------------------: |
+| [Container specification](container_spec.md) | ✓ | ✓ | ✓ |
+| [Workload specification](workload_spec.md) | ✓ | ✓ | |
+| [Services](05-services.md) | ✓ | | |
+| Jobs | | ✓ | |
 
-```yaml
-jobs:
-  seed-fixtures:
-    image: myapp:latest
-    command: python manage.py seed
-    profiles:
-      - debug
-    triggers:
-      manual: true
-```
+- The container specification defines the runtime configuration of a single container and covers attributes such as `image`, `command`, and `environment`.
+- The workload specification covers how Compose builds, exposes, and health-checks container workloads, and whether it is included in a given run. It uses attributes such as `build`, `ports`, `healthcheck`, and `profiles`.
 
-## extends
-
-[![Compose NEXT](https://img.shields.io/badge/compose-NEXT-blue?style=flat-square)](https://github.com/docker/compose/releases)
-
-`extends` lets a job share a common configuration with another job, with the same syntax and
-the same merge rules as the [`extends` attribute of services](05-services.md#extends): the value is a
-mapping with a required `service` key and an optional `file` key, and the attributes declared by the
-extending job override or complete the ones of the base.
-
-Services and jobs are extended separately: a job can only extend another job, and a service can only
-extend another service. Within the `extends` mapping, `service` therefore holds the name of the
-**job** being referenced, and `file` identifies a Compose file declaring this job in its `jobs`
-top-level element. When `file` is not present, the referenced job is declared in the same Compose file.
-
-```yaml
-jobs:
-  base-task:
-    image: myapp:latest
-    environment:
-      LOG_LEVEL: info
-    triggers:
-      manual: true
-
-  nightly-report:
-    extends:
-      service: base-task
-    command: ./generate-report.sh
-    triggers:
-      schedule:
-        - "0 3 * * *"
-```
-
-The restrictions, the lookup of the referenced element and the handling of circular references described
-for [services](05-services.md#extends) apply to jobs as well.
+Some attributes are shared but behave differently for services and jobs: [`depends_on`](workload_spec.md#depends_on) and [`extends`](workload_spec.md#extends). The workload specification describes each difference.
 
 ## triggers
 
