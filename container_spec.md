@@ -576,8 +576,7 @@ extra_hosts:
   - "myhostv6=[::1]"
 ```
 
-The separator `=` is preferred [![Compose v2.24.1](https://img.shields.io/badge/compose-v2.24.1-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.24.1)
- but `:` can also be used. For example:
+The separator `=` is preferred but `:` can also be used. For example:
 
 ```yml
 extra_hosts:
@@ -950,7 +949,7 @@ networks:
 
 ### use_service_name_alias
 
-[![Compose 5.7.0](https://img.shields.io/badge/compose-NEXT-blue?style=flat-square)](https://github.com/docker/compose/releases/v5.7.0)
+[![Compose v5.7.0](https://img.shields.io/badge/compose-v5.7.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v5.7.0)
 
 `use_service_name_alias` controls whether the service name is registered as an alias of the service's containers
 on the network. It defaults to `true`. It requires the long syntax of `networks`.
@@ -1510,9 +1509,9 @@ expressed in the short form.
   - `subpath`: Path inside a volume to mount instead of the volume root.
 - `tmpfs`: Configures additional tmpfs options:
   - `size`: The size for the tmpfs mount in bytes (either numeric or as bytes unit).
-  - `mode`: The file mode for the tmpfs mount as Unix permission bits as an octal number. [![Compose v2.14.0](https://img.shields.io/badge/compose-v2.14.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.14.0)
-- `image`: Configures additional image options:  
-  - `subpath`: Path inside the source image to mount instead of the image root. [![Compose v2.35.0](https://img.shields.io/badge/compose-v2.35.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.35.0)
+  - `mode`: The file mode for the tmpfs mount as Unix permission bits as an octal number.
+- `image`: Configures additional image options:
+  - `subpath`: Path inside the source image to mount instead of the image root.
 - `consistency`: The consistency requirements of the mount. Available values are platform specific.
 
 ## volumes_from

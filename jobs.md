@@ -1,6 +1,6 @@
 # Jobs top-level element
 
-[![Compose 5.8.0](https://img.shields.io/badge/compose-NEXT-blue?style=flat-square)](https://github.com/docker/compose/releases/v5.8.0)
+[![Compose v5.8.0](https://img.shields.io/badge/compose-v5.8.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v5.8.0)
 
 A job is a container that runs to completion. Unlike [services](05-services.md) which are long-running
 processes that can be scaled and deployed, jobs execute a task and then exit. Jobs are useful for

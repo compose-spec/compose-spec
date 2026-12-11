@@ -297,7 +297,6 @@ extra_hosts:
 ```
 
 The separator `=` is preferred, but `:` can also be used. For example:
-[![Compose v2.24.1](https://img.shields.io/badge/compose-v2.24.1-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.24.1)
 
 ```yml
 extra_hosts:

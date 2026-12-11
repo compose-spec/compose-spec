@@ -466,7 +466,7 @@ events.
 When both are set, `scale` must be consistent with the `replicas` attribute in the [Deploy Specification](deploy.md#replicas).
 # Jobs top-level element
 
-[![Compose 5.8.0](https://img.shields.io/badge/compose-NEXT-blue?style=flat-square)](https://github.com/docker/compose/releases/v5.8.0)
+[![Compose v5.8.0](https://img.shields.io/badge/compose-v5.8.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v5.8.0)
 
 A job is a container that runs to completion. Unlike [services](05-services.md) which are long-running
 processes that can be scaled and deployed, jobs execute a task and then exit. Jobs are useful for
@@ -1187,8 +1187,7 @@ extra_hosts:
   - "myhostv6=[::1]"
 ```
 
-The separator `=` is preferred [![Compose v2.24.1](https://img.shields.io/badge/compose-v2.24.1-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.24.1)
- but `:` can also be used. For example:
+The separator `=` is preferred but `:` can also be used. For example:
 
 ```yml
 extra_hosts:
@@ -1561,7 +1560,7 @@ networks:
 
 ### use_service_name_alias
 
-[![Compose 5.7.0](https://img.shields.io/badge/compose-NEXT-blue?style=flat-square)](https://github.com/docker/compose/releases/v5.7.0)
+[![Compose v5.7.0](https://img.shields.io/badge/compose-v5.7.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v5.7.0)
 
 `use_service_name_alias` controls whether the service name is registered as an alias of the service's containers
 on the network. It defaults to `true`. It requires the long syntax of `networks`.
@@ -2121,9 +2120,9 @@ expressed in the short form.
   - `subpath`: Path inside a volume to mount instead of the volume root.
 - `tmpfs`: Configures additional tmpfs options:
   - `size`: The size for the tmpfs mount in bytes (either numeric or as bytes unit).
-  - `mode`: The file mode for the tmpfs mount as Unix permission bits as an octal number. [![Compose v2.14.0](https://img.shields.io/badge/compose-v2.14.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.14.0)
-- `image`: Configures additional image options:  
-  - `subpath`: Path inside the source image to mount instead of the image root. [![Compose v2.35.0](https://img.shields.io/badge/compose-v2.35.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.35.0)
+  - `mode`: The file mode for the tmpfs mount as Unix permission bits as an octal number.
+- `image`: Configures additional image options:
+  - `subpath`: Path inside the source image to mount instead of the image root.
 - `consistency`: The consistency requirements of the mount. Available values are platform specific.
 
 ## volumes_from
@@ -2158,7 +2157,7 @@ Services, jobs, and init containers share many attributes. Each attribute is doc
 - The container specification defines the runtime configuration of a single container and covers attributes such as `image`, `command`, and `environment`.
 - The workload specification covers how Compose builds, exposes, and health-checks container workloads, and whether it is included in a given run. It uses attributes such as `build`, `ports`, `healthcheck`, and `profiles`.
 
-Some attributes are shared but behave differently for services and jobs: [`depends_on`](workload_spec.md#depends_on) and [`extends`](workload_spec.md#extends). The workload specification describes each difference.
+Some attributes are shared but behave differently for services and jobs such as [`depends_on`](#depends_on) and [`extends`](#extends). This page covers each difference.
 
 ## build
 
@@ -2166,12 +2165,12 @@ Some attributes are shared but behave differently for services and jobs: [`depen
 
 ## depends_on
 
-`depends_on` expresses startup and shutdown dependencies between services.
+`depends_on` expresses startup and shutdown dependencies between services and jobs.
 
 `depends_on` behaves differently for services and jobs:
 
 - A service can only depend on other services. It can't depend on a [job](jobs.md).
-- A job can depend on services and on other jobs. 
+- A job can depend on services and on other jobs.
 
 ### Short syntax
 
@@ -2281,7 +2280,7 @@ expose:
 
 A service can only extend another service, and a job can only extend another job. The `extends` value is a mapping with a required `service` key and an optional `file` key:
 - `service`: The name of the service or job to use as a base, for example `web` or `database`.
-- `file`: The location of a Compose configuration file defining that service or job. A job's file must be declared under the `jobs` top-level element.
+- `file`: The location of a Compose configuration file defining that service or job. For a job, the referenced job must be declared under the jobs top-level element of that file.
 
 ```yaml
 extends:
@@ -2308,6 +2307,8 @@ jobs:
       schedule:
         - "0 3 * * *"
 ```
+
+The following rules apply to both jobs and services. 
 
 ### Restrictions
 
@@ -2449,7 +2450,7 @@ user: root
 The following keys should be treated as sequences: `cap_add`, `cap_drop`, `configs`,
 `deploy.placement.constraints`, `deploy.placement.preferences`,
 `deploy.reservations.generic_resources`, `device_cgroup_rules`, `expose`,
-`external_links`, `ports`, `secrets`, `security_opt`.
+`external_links`, `ports`, `profiles`, `secrets`, `security_opt`.
 Any duplicates resulting from the merge are removed so that the sequence only
 contains unique elements.
 
@@ -2614,7 +2615,7 @@ ports:
     mode: host
 ```
 
-### `profiles`
+## `profiles`
 
 `profiles` defines a list of named profiles for the service or job to be enabled under. A service or job with `profiles` is enabled only when at least one of its profiles is active, unless explicitly targeted by a command.
 
@@ -2634,7 +2635,7 @@ services:
       - debug
 ```
 
-See [Profiles](15-profiles.md)
+See [Profiles](15-profiles.md).
 
 ## stdin_open
 
@@ -3817,7 +3818,7 @@ explicitly targeted by a command. In that case its profile is added to the set o
 > All other top-level elements are not affected by `profiles` and are always active.
 
 References to other services (by `links`, `depends_on` or shared resource syntax `service:xxx`) don't activate the profile of the service they point to, and Compose returns an error if that profile is inactive.
-A `depends_on` entry with `required: false` is ignored. When a service uses `extends`, it inherits the profiles of the referenced service.
+The exception is a `depends_on` entry with `required: false`which is ignored, the referenced service stays disabled and the dependent service starts without it. When a service or job uses `extends`, its `profiles` are merged with those of the referenced one.
 
 ## Illustrative example
 
