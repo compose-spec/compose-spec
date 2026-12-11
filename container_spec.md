@@ -1,16 +1,20 @@
 # Container specification
 
-A container specification defines the runtime configuration of a single container. It is the
-common set of attributes shared by anything that runs a container: [services](05-services.md),
-[jobs](jobs.md), and run-to-completion init containers ([`pre_start` hooks](05-services.md#pre_start)).
+Services, jobs, and init containers share many attributes. Each attribute is documented once, on one of the following pages.
 
-Attributes that only make sense for an orchestrated workload (build, ports, health checks,
-dependencies, ...) are not part of the container specification: they are defined by the
-[Workload specification](workload_spec.md) shared by services and jobs.
+| Page | Services | Jobs | `pre_start` init containers |
+| ---- | :------: | :--: | :-------------------------: |
+| Container specification | ✓ | ✓ | ✓ |
+| [Workload specification](workload_spec.md) | ✓ | ✓ | |
+| [Services](05-services.md) | ✓ | | |
+| [Jobs](jobs.md) | | ✓ | |
+
+- The container specification defines the runtime configuration of a single container and covers attributes such as `image`, `command`, and `environment`.
+- The workload specification covers how Compose builds, exposes, and health-checks container workloads, and whether it is included in a given run. It uses attributes such as `build`, `ports`, `healthcheck`, and `profiles`.
+
+Some attributes are shared but behave differently for services and jobs: [`depends_on`](workload_spec.md#depends_on) and [`extends`](workload_spec.md#extends). The workload specification describes each difference.
 
 ## annotations
-
-[![Compose v2.18.0](https://img.shields.io/badge/compose-v2.18.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.18.0)
 
 `annotations` defines annotations for the container. `annotations` can use either an array or a map.
 
@@ -155,8 +159,6 @@ cap_drop:
 ```
 
 ## cgroup
-
-[![Compose v2.15.0](https://img.shields.io/badge/compose-v2.15.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.15.0)
 
 `cgroup` specifies the cgroup namespace to join. When unset, it is the container runtime's decision to
 select which cgroup namespace to use, if supported.
@@ -461,8 +463,6 @@ attributes
 
 ### required
 
-[![Compose v2.24.0](https://img.shields.io/badge/compose-v2.24.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.24.0)
-
 `required` attribute defaults to `true`. When `required` is set to `false` and the `.env` file is missing,
 Compose silently ignores the entry.
 
@@ -475,8 +475,6 @@ env_file:
 ```
 
 ### format
-
-[![Compose v2.30.0](https://img.shields.io/badge/compose-v2.30.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.30.0)
 
 `format` attribute lets you to use an alternative file formats for `env_file`. When not set, `env_file` is parsed according to 
 Compose rules as described in next section.
@@ -608,8 +606,6 @@ configuration, which means for Linux `/etc/hosts` get extra lines:
 
 ## gpus
 
-[![Compose v2.30.0](https://img.shields.io/badge/compose-v2.30.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.30.0)
-
 `gpus` specifies GPU devices to be allocated for container usage. This is equivalent to a [device request](deploy.md#devices) with
 an implicit `gpu` capability.
 
@@ -738,8 +734,6 @@ results in a runtime error.
 
 ## label_file
 
-[![Compose v2.32.0](https://img.shields.io/badge/compose-v2.32.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.32.0)
-
 The `label_file` attribute lets you load labels for a service from an external file or a list of files. This provides a convenient way to manage multiple labels without cluttering the Compose file.
 
 The file uses a key-value format, similar to `env_file`. You can specify multiple files as a list. When using multiple files, they are processed in the order they appear in the list. If the same label is defined in multiple files, the value from the last file in the list overrides earlier ones.
@@ -772,8 +766,6 @@ The `driver` name specifies a logging driver for the service's containers. The d
 are platform specific. Driver specific options can be set with `options` as key-value pairs.
 
 ## mac_address
-
-[![Compose v2.23.2](https://img.shields.io/badge/compose-v2.23.2-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.23.2)
 
 `mac_address` sets a MAC address for the service container.
 
@@ -818,8 +810,6 @@ There is a performance penalty for applications that swap memory to disk often.
 - If `memswap_limit` is explicitly set to -1, the container is allowed to use unlimited swap, up to the amount available on the host system.
 
 ## models
-
-![Compose v2.38.0](https://img.shields.io/badge/compose-v2.38.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.38.0)
 
 `models` defines the AI models that the service containers use at runtime, referencing entries under the
 [top-level `models` key](models.md)
@@ -960,7 +950,7 @@ networks:
 
 ### use_service_name_alias
 
-[![Compose NEXT](https://img.shields.io/badge/compose-NEXT-blue?style=flat-square)](https://github.com/docker/compose/releases)
+[![Compose 5.7.0](https://img.shields.io/badge/compose-NEXT-blue?style=flat-square)](https://github.com/docker/compose/releases/v5.7.0)
 
 `use_service_name_alias` controls whether the service name is registered as an alias of the service's containers
 on the network. It defaults to `true`. It requires the long syntax of `networks`.
@@ -999,8 +989,6 @@ services:
 > to it can still reach the service by IP address or by any of its aliases.
 
 ### interface_name
-
-![Compose v2.36.0](https://img.shields.io/badge/compose-v2.36.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.36.0)
 
 `interface_name` can be used to declare the network interface name used to connect to a target network. This
 allows you to enforce a deterministic assignment of network interface names for configured networks.
@@ -1071,13 +1059,9 @@ networks:
 
 ### mac_address
 
-[![Compose v2.24.0](https://img.shields.io/badge/compose-v2.24.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.24.0)
-
 `mac_address` sets the MAC address used by the service container when connecting to this particular network.
 
 ### driver_opts
-
-[![Compose v2.27.1](https://img.shields.io/badge/compose-v2.27.1-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.27.1)
 
 `driver_opts` specifies a list of options as key-value pairs to pass to the driver. These options are
 driver-dependent. Consult the driver's documentation for more information.
@@ -1093,8 +1077,6 @@ services:
 ```
 
 ### gw_priority
-
-[![Compose v2.33.0](https://img.shields.io/badge/compose-v2.33.0-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.33.0)
 
 The network with the highest `gw_priority` is selected as the default gateway for the service container.
 If unspecified, the default value is 0.
@@ -1216,7 +1198,6 @@ services:
     image: nginx
     pull_policy: every_12h
 ```
-
 
 ## read_only
 
@@ -1421,8 +1402,6 @@ ulimits:
 
 ## use_api_socket
 
-[![Compose v2.37.1](https://img.shields.io/badge/compose-v2.37.1-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.37.1)
-
 When `use_api_socket` is set, the container is able to interact with the underlying container engine through the API socket.
 User's credentials are mounted inside container, so container acts as a pure delegate for user's command regarding container engine.
 Typically, commands ran by container can `pull` and `push` on user's registry.
@@ -1441,9 +1420,6 @@ userns_mode: "host"
 ```
 
 ## uts
-
-[![Compose v2.15.1](https://img.shields.io/badge/compose-v2.15.1-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.15.1)
-
 
 `uts` configures the UTS namespace mode set for the service container. When unspecified
 it is the runtime's decision to assign a UTS namespace, if supported. Available values are:
