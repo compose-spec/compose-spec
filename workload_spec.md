@@ -12,7 +12,7 @@ Services, jobs, and init containers share many attributes. Each attribute is doc
 - The container specification defines the runtime configuration of a single container and covers attributes such as `image`, `command`, and `environment`.
 - The workload specification covers how Compose builds, exposes, and health-checks container workloads, and whether it is included in a given run. It uses attributes such as `build`, `ports`, `healthcheck`, and `profiles`.
 
-Some attributes are shared but behave differently for services and jobs: [`depends_on`](workload_spec.md#depends_on) and [`extends`](workload_spec.md#extends). The workload specification describes each difference.
+Some attributes are shared but behave differently for services and jobs such as [`depends_on`](#depends_on) and [`extends`](#extends). This page covers each difference.
 
 ## build
 
@@ -20,12 +20,12 @@ Some attributes are shared but behave differently for services and jobs: [`depen
 
 ## depends_on
 
-`depends_on` expresses startup and shutdown dependencies between services.
+`depends_on` expresses startup and shutdown dependencies between services and jobs.
 
 `depends_on` behaves differently for services and jobs:
 
 - A service can only depend on other services. It can't depend on a [job](jobs.md).
-- A job can depend on services and on other jobs. 
+- A job can depend on services and on other jobs.
 
 ### Short syntax
 
@@ -135,7 +135,7 @@ expose:
 
 A service can only extend another service, and a job can only extend another job. The `extends` value is a mapping with a required `service` key and an optional `file` key:
 - `service`: The name of the service or job to use as a base, for example `web` or `database`.
-- `file`: The location of a Compose configuration file defining that service or job. A job's file must be declared under the `jobs` top-level element.
+- `file`: The location of a Compose configuration file defining that service or job. For a job, the referenced job must be declared under the jobs top-level element of that file.
 
 ```yaml
 extends:
@@ -162,6 +162,8 @@ jobs:
       schedule:
         - "0 3 * * *"
 ```
+
+The following rules apply to both jobs and services. 
 
 ### Restrictions
 
@@ -303,7 +305,7 @@ user: root
 The following keys should be treated as sequences: `cap_add`, `cap_drop`, `configs`,
 `deploy.placement.constraints`, `deploy.placement.preferences`,
 `deploy.reservations.generic_resources`, `device_cgroup_rules`, `expose`,
-`external_links`, `ports`, `secrets`, `security_opt`.
+`external_links`, `ports`, `profiles`, `secrets`, `security_opt`.
 Any duplicates resulting from the merge are removed so that the sequence only
 contains unique elements.
 
@@ -468,7 +470,7 @@ ports:
     mode: host
 ```
 
-### `profiles`
+## `profiles`
 
 `profiles` defines a list of named profiles for the service or job to be enabled under. A service or job with `profiles` is enabled only when at least one of its profiles is active, unless explicitly targeted by a command.
 
@@ -488,7 +490,7 @@ services:
       - debug
 ```
 
-See [Profiles](15-profiles.md)
+See [Profiles](15-profiles.md).
 
 ## stdin_open
 
