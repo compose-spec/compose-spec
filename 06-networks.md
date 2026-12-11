@@ -132,8 +132,6 @@ networks:
 
 ### enable_ipv4
 
-[![Compose v2.33.1](https://img.shields.io/badge/compose-v2.33.1-blue?style=flat-square)](https://github.com/docker/compose/releases/v2.33.1)
-
 `enable_ipv4` can be used to disable IPv4 address assignment.
 
 ```yml
