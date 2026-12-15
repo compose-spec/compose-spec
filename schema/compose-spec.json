@@ -923,10 +923,6 @@
         "develop": {
           "$ref": "#/$defs/development"
         },
-        "profiles": {
-          "$ref": "#/$defs/list_of_strings",
-          "description": "List of profiles for this service. When profiles are specified, services are only started when the profile is activated."
-        },
         "restart": {
           "type": "string",
           "description": "Restart policy for the service container. Options include: 'no', 'always', 'on-failure', and 'unless-stopped'."
@@ -993,31 +989,6 @@
             "^x-": {}
           }
         },
-        "extends": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "service": {
-                  "type": "string",
-                  "description": "The name of the service to extend."
-                },
-                "file": {
-                  "type": "string",
-                  "description": "The file path where the service to extend is defined."
-                }
-              },
-              "required": [
-                "service"
-              ],
-              "additionalProperties": false
-            }
-          ],
-          "description": "Extend another service, in the current file or another file."
-        },
         "links": {
           "type": "array",
           "items": {
@@ -1072,35 +1043,6 @@
         "triggers"
       ],
       "properties": {
-        "profiles": {
-          "$ref": "#/$defs/list_of_strings",
-          "description": "List of profiles for this job. When profiles are specified, the job is only active when the profile is activated."
-        },
-        "extends": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "service": {
-                  "type": "string",
-                  "description": "The name of the job to extend."
-                },
-                "file": {
-                  "type": "string",
-                  "description": "The file path where the job to extend is defined."
-                }
-              },
-              "required": [
-                "service"
-              ],
-              "additionalProperties": false
-            }
-          ],
-          "description": "Extend another job, in the current file or another file."
-        },
         "triggers": {
           "type": "object",
           "description": "Trigger conditions for the job. At least one trigger attribute must be declared. Setting manual to false forbids manual execution by an explicit run command.",
@@ -2688,6 +2630,35 @@
             "string"
           ],
           "description": "Allocate a pseudo-TTY to service container."
+        },
+        "profiles": {
+          "$ref": "#/$defs/list_of_strings",
+          "description": "List of profiles for this service or job. When profiles are specified, the service or job is only active when the profile is activated."
+        },
+        "extends": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "service": {
+                  "type": "string",
+                  "description": "The name of the service or job to extend."
+                },
+                "file": {
+                  "type": "string",
+                  "description": "The file path where the service or job to extend is defined."
+                }
+              },
+              "required": [
+                "service"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Extend another service, for a service, or another job, for a job, in the current file or another file."
         }
       },
       "patternProperties": {
